@@ -114,7 +114,7 @@ def get_weather_intl(areacode, start_date, end_date):
     Returns
     -------
     weather : :any: 'pandas.DataFrame'
-        A qualified weather station. ``None`` if no station meets criteria.
+        Hourly temperature data for the specified location in degC.
 
     """
 
