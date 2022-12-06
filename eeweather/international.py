@@ -29,36 +29,13 @@ import pandas as pd
 import xarray as xr
 from geopy.geocoders import Nominatim
 
-month_day_dict = {
-    "01": 31,
-    "02": 28,
-    "03": 31,
-    "04": 30,
-    "05": 31,
-    "06": 30,
-    "07": 31,
-    "08": 31,
-    "09": 30,
-    "10": 31,
-    "12": 30,
-    "11": 31,
-}
-all_months = [str(n).rjust(2, "0") for n in range(1, 13)]
-
-all_days = [str(n).rjust(2, "0") for n in range(1, 32)]
-
-# get all full months for api input
-latest_months = []
-latest_days = []
-
-c = cdsapi.Client()
-
-
 # function for api request
 def call_ecmwf_API(year, months, days, filename, area):
     times = []
     for hour in range(24):
         times.append("{:02d}:00".format(hour))
+
+    c = cdsapi.Client()
 
     c.retrieve(
         "reanalysis-era5-single-levels",
@@ -141,6 +118,29 @@ def get_weather_intl(areacode, start_date, end_date):
 
     """
 
+    month_day_dict = {
+        "01": 31,
+        "02": 28,
+        "03": 31,
+        "04": 30,
+        "05": 31,
+        "06": 30,
+        "07": 31,
+        "08": 31,
+        "09": 30,
+        "10": 31,
+        "12": 30,
+        "11": 31,
+    }
+    all_months = [str(n).rjust(2, "0") for n in range(1, 13)]
+
+    all_days = [str(n).rjust(2, "0") for n in range(1, 32)]
+
+    # get all full months for api input
+    latest_months = []
+    latest_days = []
+
+
     weather = None
     # get bounding box for location
     locator = Nominatim(user_agent="untitled")
@@ -148,7 +148,6 @@ def get_weather_intl(areacode, start_date, end_date):
     location = location.raw
     geolocation = location["boundingbox"]
     area = [geolocation[0], geolocation[2], geolocation[1], geolocation[3]]
-    print(area)
 
     # get previous year as well as the latest completed month for full data
     current_datetime = datetime.datetime.now()
