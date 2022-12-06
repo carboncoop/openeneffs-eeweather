@@ -18,7 +18,7 @@
 
 """
 
-__all__ = ("get_weather_intl")
+__all__ = "get_weather_intl"
 
 import datetime
 import tempfile
@@ -58,7 +58,7 @@ c = cdsapi.Client()
 def call_ecmwf_API(year, months, days, filename, area):
     times = []
     for hour in range(24):
-        times.append('{:02d}:00'.format(hour))
+        times.append("{:02d}:00".format(hour))
 
     c.retrieve(
         "reanalysis-era5-single-levels",
@@ -95,23 +95,20 @@ def _get_weather_xr(ds, location):
 
 
 # weather.to_csv("Weather/" + "weather" + str(mpan) + ".csv")
-def get_weather_intl(areacode, 
-                     start_date, 
-                     end_date
-                     ):
-    """ Download hourly 2m temperature data from the European Centre for Medium-range Weather Forecasts (ECMWF)'s via
+def get_weather_intl(areacode, start_date, end_date):
+    """Download hourly 2m temperature data from the European Centre for Medium-range Weather Forecasts (ECMWF)'s via
     its Climate Data Store (CDS) API for anywhere in the world. CDS provides temperature data from 1959 to five days
     prior to any given request.
-    
-    This API call provides access to a broader range of temperature data than USAF/IECC/ISD data as provided elsewhere 
-    in EEWeather but performs more slowly. USAF/IECC/ISD weather calls should be utilised where possible, principally in 
+
+    This API call provides access to a broader range of temperature data than USAF/IECC/ISD data as provided elsewhere
+    in EEWeather but performs more slowly. USAF/IECC/ISD weather calls should be utilised where possible, principally in
     the United States where relevant weather stations can be found. If the distance between the relevant site(s) and a
     United States weather station is excessively large to undertake meaningful analysis, the CDS API should be used.
 
     The CDS API is subject to API rate limits, available at: https://cds.climate.copernicus.eu/live/limits. The relevant
     call is the 'online CDS data' as phrased.
 
-    All data generated using Copernicus Climate Change Service information 2022 (or current year) as applicable in the 
+    All data generated using Copernicus Climate Change Service information 2022 (or current year) as applicable in the
     CDS licence: https://cds.climate.copernicus.eu/cdsapp/#!/terms/licence-to-use-copernicus-products. While this data
     is free to use, distribute and adapt, the data is and will remain the property of the European Union. All
     reproductions/adaptations of this data should comply with the Copernicus terms of use, including attributing the
