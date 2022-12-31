@@ -44,7 +44,9 @@ def call_ecmwf_api(year, months, days, filename, area):
 
 def _get_weather_xr(ds, latitude, longitude):
     temp = xr.DataArray.to_numpy(
-        ds.sel(latitude=latitude, method="nearest").sel(longitude=longitude, method="nearest").t2m
+        ds.sel(latitude=latitude, method="nearest")
+        .sel(longitude=longitude, method="nearest")
+        .t2m
     )
 
     temp = np.subtract(temp, 273.15)
@@ -55,6 +57,7 @@ def _get_weather_xr(ds, latitude, longitude):
     )
     temp_df.index.name = "Datetime"
     return temp_df
+
 
 def get_lat_long(areacode):
     """Derive an area bounding box and latitude/longitude co-ordinates given an areacode (postcode/zipcode).
@@ -92,6 +95,7 @@ def get_lat_long(areacode):
 
     return latitude, longitude
 
+
 def get_weather_intervals_for_similar_sites(df):
     """A function to identify unique co-ordinates across a DataFrame of sites
     and weather requirements, and to return a DataFrame with the maximum
@@ -127,30 +131,35 @@ def get_weather_intervals_for_similar_sites(df):
         portfolio of sites.
     """
 
-    df_start_sort = df.sort_values(by='start_date')\
-        .drop_duplicates(['latitude', 'longitude'], keep='first')\
-        .sort_values(by=['latitude', 'longitude'])
-    df_end_sort = df.sort_values(by='end_date')\
-        .drop_duplicates(['latitude', 'longitude'], keep='last')\
-        .sort_values(by=['latitude', 'longitude'])
+    df_start_sort = (
+        df.sort_values(by="start_date")
+        .drop_duplicates(["latitude", "longitude"], keep="first")
+        .sort_values(by=["latitude", "longitude"])
+    )
+    df_end_sort = (
+        df.sort_values(by="end_date")
+        .drop_duplicates(["latitude", "longitude"], keep="last")
+        .sort_values(by=["latitude", "longitude"])
+    )
     df_collated = pd.DataFrame(
         {
-            'start_date':list(df_start_sort['start_date']),
-            'end_date':list(df_end_sort['end_date']),
-            'latitude':df_start_sort['latitude'],
-            'longitude':df_start_sort['longitude'],
+            "start_date": list(df_start_sort["start_date"]),
+            "end_date": list(df_end_sort["end_date"]),
+            "latitude": df_start_sort["latitude"],
+            "longitude": df_start_sort["longitude"],
         }
     )
     return df_collated
 
+
 def get_weather_intl(
-        start_date,
-        end_date,
-        latitude=None,
-        longitude=None,
-        areacode: str = None,
-        tz='UTC',
-        number_of_sites:int = 1,
+    start_date,
+    end_date,
+    latitude=None,
+    longitude=None,
+    areacode: str = None,
+    tz="UTC",
+    number_of_sites: int = 1,
 ):
     """Download hourly 2m temperature data from the European Centre for Medium-range Weather Forecasts (ECMWF)'s via
     its Climate Data Store (CDS) API for anywhere in the world. CDS provides temperature data from 1959 to five days
@@ -212,22 +221,27 @@ def get_weather_intl(
         latitude, longitude = get_lat_long(areacode)
 
     elif areacode is None and latitude is None and longitude is None:
-        raise ValueError('areacode cannot be None while latitude and longitude are also None. Enter either areacode or latitude and longitude values.')
+        raise ValueError(
+            "areacode cannot be None while latitude and longitude are also None. Enter either areacode or latitude and longitude values."
+        )
     # rounding lat & long to nearest 0.25 decimal degree (corresponding to CDS precision)
-    def round_quarter(x:float):
+    def round_quarter(x: float):
         quarter = round(x * 4) / 4
         return quarter
+
     latitude = round_quarter(latitude)
     longitude = round_quarter(longitude)
 
-    bounding_box =[
+    bounding_box = [
         latitude - 0.01,
         latitude + 0.01,
         longitude - 0.01,
         longitude + 0.01,
     ]
 
-    end_date = min(end_date.replace(tzinfo=None), datetime.now() - relativedelta(days=6))
+    end_date = min(
+        end_date.replace(tzinfo=None), datetime.now() - relativedelta(days=6)
+    )
 
     all_months = [str(n).rjust(2, "0") for n in range(1, 13)]
     all_days = [str(n).rjust(2, "0") for n in range(1, 32)]
@@ -280,7 +294,11 @@ def get_weather_intl(
                     start_month_filename = f"{td}/{start_month}.grib"
                     start_year_filename = f"{td}/{start_year}.grib"
                     call_ecmwf_api(
-                        start_year, first_months[0], first_days, start_month_filename, bounding_box
+                        start_year,
+                        first_months[0],
+                        first_days,
+                        start_month_filename,
+                        bounding_box,
                     )
                     start_month_ds = xr.open_dataset(
                         start_month_filename, engine="cfgrib"
@@ -294,7 +312,11 @@ def get_weather_intl(
                         for month in remaining_months:
                             interim_month_filename = f"{td}/{year}-{month}.grib"
                             call_ecmwf_api(
-                                start_year, month, all_days, interim_month_filename, bounding_box
+                                start_year,
+                                month,
+                                all_days,
+                                interim_month_filename,
+                                bounding_box,
                             )
 
                             interim_month_ds = xr.open_dataset(
@@ -305,7 +327,11 @@ def get_weather_intl(
                             )
                             if month == first_months[1]:
                                 weather = pd.concat(
-                                    [timeseries_start_month_df, timeseries_interim_month_df], axis=0
+                                    [
+                                        timeseries_start_month_df,
+                                        timeseries_interim_month_df,
+                                    ],
+                                    axis=0,
                                 )
                             else:
                                 weather = pd.concat(
@@ -315,16 +341,23 @@ def get_weather_intl(
                             del timeseries_interim_month_df
                     else:
                         call_ecmwf_api(
-                            start_year, remaining_months, all_days, start_year_filename, bounding_box
+                            start_year,
+                            remaining_months,
+                            all_days,
+                            start_year_filename,
+                            bounding_box,
                         )
 
                         start_year_ds = xr.open_dataset(
                             start_year_filename, engine="cfgrib"
                         )
-                        timeseries_start_year_df = _get_weather_xr(start_year_ds, latitude, longitude)
+                        timeseries_start_year_df = _get_weather_xr(
+                            start_year_ds, latitude, longitude
+                        )
 
                         weather = pd.concat(
-                            [timeseries_start_month_df, timeseries_start_year_df], axis=0
+                            [timeseries_start_month_df, timeseries_start_year_df],
+                            axis=0,
                         )
                         del start_month_ds
                         del timeseries_start_month_df
@@ -333,12 +366,18 @@ def get_weather_intl(
                     print("Getting interim years data...")
                 elif year < end_date.year and year > start_date.year:
                     interim_years.append(str(year))
-                    if portfolio is True: #CDS loses functionality when downloading multiple years in one go on for loops. Slower overall but less likely to fail.
+                    if (
+                        portfolio is True
+                    ):  # CDS loses functionality when downloading multiple years in one go on for loops. Slower overall but less likely to fail.
                         for month in all_months:
                             filename = f"{td}/{year}-{month}.grib"
-                            call_ecmwf_api(year, month, all_days, filename, bounding_box)
+                            call_ecmwf_api(
+                                year, month, all_days, filename, bounding_box
+                            )
                             ds = xr.open_dataset(filename, engine="cfgrib")
-                            timeseries_month_df = _get_weather_xr(ds, latitude, longitude)
+                            timeseries_month_df = _get_weather_xr(
+                                ds, latitude, longitude
+                            )
                             #
                             del ds
 
@@ -346,14 +385,24 @@ def get_weather_intl(
                                 weather = timeseries_month_df
                                 del timeseries_month_df
                             else:
-                                weather = pd.concat([weather, timeseries_month_df], axis=0)
+                                weather = pd.concat(
+                                    [weather, timeseries_month_df], axis=0
+                                )
                                 del timeseries_month_df
                     else:
                         if int(interim_years[-1]) == end_date.year - 1:
                             filename = f"{td}/{year}.grib"
-                            call_ecmwf_api(interim_years, all_months, all_days, filename, bounding_box)
+                            call_ecmwf_api(
+                                interim_years,
+                                all_months,
+                                all_days,
+                                filename,
+                                bounding_box,
+                            )
                             ds = xr.open_dataset(filename, engine="cfgrib")
-                            timeseries_year_df = _get_weather_xr(ds, latitude, longitude)
+                            timeseries_year_df = _get_weather_xr(
+                                ds, latitude, longitude
+                            )
 
                             del ds
 
@@ -361,7 +410,9 @@ def get_weather_intl(
                                 weather = timeseries_year_df
                                 del timeseries_year_df
                             else:
-                                weather = pd.concat([weather, timeseries_year_df], axis=0)
+                                weather = pd.concat(
+                                    [weather, timeseries_year_df], axis=0
+                                )
                                 del timeseries_year_df
                 else:
                     end_year_filename = f"{td}/{end_year}.grib"
@@ -381,9 +432,15 @@ def get_weather_intl(
                                     bounding_box,
                                 )
 
-                                end_ds = xr.open_dataset(interim_month_filename, engine="cfgrib")
-                                timeseries_interim_month_df = _get_weather_xr(end_ds, latitude, longitude)
-                                weather = pd.concat([weather, timeseries_interim_month_df], axis=0)
+                                end_ds = xr.open_dataset(
+                                    interim_month_filename, engine="cfgrib"
+                                )
+                                timeseries_interim_month_df = _get_weather_xr(
+                                    end_ds, latitude, longitude
+                                )
+                                weather = pd.concat(
+                                    [weather, timeseries_interim_month_df], axis=0
+                                )
 
                                 del end_ds
                                 del timeseries_interim_month_df
@@ -399,8 +456,12 @@ def get_weather_intl(
                             )
 
                             end_ds = xr.open_dataset(end_year_filename, engine="cfgrib")
-                            timeseries_end_year_df = _get_weather_xr(end_ds, latitude, longitude)
-                            weather = pd.concat([weather, timeseries_end_year_df], axis=0)
+                            timeseries_end_year_df = _get_weather_xr(
+                                end_ds, latitude, longitude
+                            )
+                            weather = pd.concat(
+                                [weather, timeseries_end_year_df], axis=0
+                            )
 
                             del end_ds
                             del timeseries_end_year_df
@@ -414,7 +475,9 @@ def get_weather_intl(
                     )
 
                     end_month_ds = xr.open_dataset(end_month_filename, engine="cfgrib")
-                    timeseries_end_month_df = _get_weather_xr(end_month_ds, latitude, longitude)
+                    timeseries_end_month_df = _get_weather_xr(
+                        end_month_ds, latitude, longitude
+                    )
 
                     weather = pd.concat([weather, timeseries_end_month_df], axis=0)
 
@@ -454,7 +517,7 @@ def get_weather_intl(
 
                 elif month < end_date.month and month > start_date.month:
                     interim_months.append(str(month))
-                    if int(interim_months[-1]) == end_date.month -1:
+                    if int(interim_months[-1]) == end_date.month - 1:
                         print("Getting interim months data...")
                         filename = f"{td}/interim_months.grib"
                         call_ecmwf_api(
@@ -480,7 +543,9 @@ def get_weather_intl(
                     )
 
                     end_month_ds = xr.open_dataset(end_month_filename, engine="cfgrib")
-                    timeseries_end_month_df = _get_weather_xr(end_month_ds, latitude, longitude)
+                    timeseries_end_month_df = _get_weather_xr(
+                        end_month_ds, latitude, longitude
+                    )
 
                     weather = pd.concat([weather, timeseries_end_month_df], axis=0)
 
