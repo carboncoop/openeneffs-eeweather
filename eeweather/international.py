@@ -80,9 +80,9 @@ def get_lat_long(areacode):
 
     Returns
     -------
-    latitude : :any: 'float' between 0-180
+    latitude : :any: 'float' between -180 and 180
         The actual latitude of the site concerned.
-    longitude : :any: 'float' between 0-90
+    longitude : :any: 'float' between -90 and 90
         The actual longitude of the site concerned.
     """
 
@@ -113,9 +113,9 @@ def get_weather_intervals_for_similar_sites(df):
         - start_date: any 'datetime' corresponding to the beginning of each
         site's weather call interval. For CalTRACK, this is likely to
         correspond to the first meter recording.
-        - end_date: any 'datetime' corresponding to the beginning of each
+        - end_date: any 'datetime' corresponding to the end of each
         site's weather call interval. For CalTRACK, this is likely to
-        correspond to the first meter recording.
+        correspond to the last meter recording.
         - latitude: any 'float' corresponding to the latitude of the relevant
          site.
         - longitude: any 'float' corresponding to the latitude of the relevant
