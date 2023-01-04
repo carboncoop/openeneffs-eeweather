@@ -120,8 +120,6 @@ def get_weather_intervals_for_similar_sites(df):
          site.
         - longitude: any 'float' corresponding to the latitude of the relevant
          site.
-        Index can be any format, such as unique household identifiers if
-        desired.
 
     Returns
     -------
