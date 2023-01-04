@@ -14,6 +14,7 @@ import tempfile
 import calendar
 import time
 import eemeter
+import logging
 
 __all__ = (
     "get_weather_intl",
@@ -80,9 +81,9 @@ def get_lat_long(areacode):
 
     Returns
     -------
-    latitude : :any: 'float' between -180 and 180
+    latitude : :any: 'float' between -180 and +180
         The actual latitude of the site concerned.
-    longitude : :any: 'float' between -90 and 90
+    longitude : :any: 'float' between -90 and +90
         The actual longitude of the site concerned.
     """
 
@@ -181,6 +182,9 @@ def get_weather_intl(
     reproductions/adaptations of this data should comply with the Copernicus terms of use, including attributing the
     Copernicus programme and the European Union as required.
 
+    get_weather_intl takes either areacode or lat/long values as site
+    specifiers. If both areacode and lat/long are specified, lat/long takes precedence.
+
 
     Parameters
     ----------
@@ -188,9 +192,9 @@ def get_weather_intl(
         The start date and time for the requested temperature series.
     end_date : :any: 'pandas.Datetime.datetime'
         The end date and time for the requested temperature series.
-    latitude : :any: 'float' between 0-180, optional
+    latitude : :any: 'float' between -180 to +180, optional
         The actual latitude of the site concerned.
-    longitude : :any: 'float' between 0-90, optional
+    longitude : :any: 'float' between -90 to +90, optional
         The actual longitude of the site concerned.
     areacode : :any:`str`, optional
         The postcode/zipcode relevant to a given site. For example:
@@ -207,12 +211,17 @@ def get_weather_intl(
         Hourly deg C temperature data for the specified location in ascending order.
 
     """
-    if areacode is not None:
+
+    if areacode is not None and latitude is not None and longitude is not None:
+        logging.info("Both areacode and lat/long values provided. Lat/long take precedence, areacode deleted.")
+        areacode=None
+
+    if areacode is not None and latitude is None and longitude is None:
         latitude, longitude = get_lat_long(areacode)
 
-    elif areacode is None and latitude is None and longitude is None:
+    else:
         raise ValueError(
-            "areacode cannot be None while latitude and longitude are also None. Enter either areacode or latitude and longitude values."
+            "areacode cannot be None while latitude and/or longitude are also None. Enter either areacode or latitude and longitude values."
         )
     # rounding lat & long to nearest 0.25 decimal degree (corresponding to CDS precision)
     def round_quarter(x: float):
