@@ -87,15 +87,18 @@ def get_lat_long(areacode):
         The actual longitude of the site concerned.
     """
 
-    # get bounding box for location
-    locator = Nominatim(user_agent="untitled")
-    location = locator.geocode(areacode)
-    location = location.raw
-    latitude = float(location["lat"])
-    longitude = float(location["lon"])
-
-    return latitude, longitude
-
+    try:
+        # get bounding box for location
+        locator = Nominatim(user_agent="untitled")
+        location = locator.geocode(areacode)
+        location = location.raw
+        latitude = float(location["lat"])
+        longitude = float(location["lon"])
+        return latitude, longitude
+    except Exception as e:
+        raise Exception("Exception raised by Nomination, likely due to invalid"
+                        " areacode. Try with different areacode format or "
+                        "specify lat/long values in get_weather_intl manually.")
 
 def get_weather_intervals_for_similar_sites(df):
     """A function to identify unique co-ordinates across a DataFrame of sites
