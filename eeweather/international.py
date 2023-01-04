@@ -224,7 +224,7 @@ def get_weather_intl(
 
     else:
         raise ValueError(
-            "areacode cannot be None while latitude and/or longitude are also None. Enter either areacode or latitude and longitude values."
+            "Areacode cannot be None while either one or both of latitude and longitude are also None. Enter either areacode or both latitude and longitude values."
         )
     # rounding lat & long to nearest 0.25 decimal degree (corresponding to CDS precision)
     def round_quarter(x: float):
