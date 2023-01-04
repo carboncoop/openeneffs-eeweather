@@ -60,7 +60,7 @@ def _get_weather_xr(ds, latitude, longitude):
 
 
 def get_lat_long(areacode):
-    """Derive an area bounding box and latitude/longitude co-ordinates given an areacode (postcode/zipcode).
+    """Derive the latitude/longitude co-ordinates of a given areacode (postcode/zipcode).
 
     This function makes use of the Nominatim package, available at: https://nominatim.org/. Nominatim converts any
     postcode/zipcode to global latitude/longitude co-ordinates to facilitate weather calls via the CDS API. Nominatim
@@ -159,7 +159,6 @@ def get_weather_intl(
     longitude=None,
     areacode: str = None,
     tz="UTC",
-    number_of_sites: int = 1,
 ):
     """Download hourly 2m temperature data from the European Centre for Medium-range Weather Forecasts (ECMWF)'s via
     its Climate Data Store (CDS) API for anywhere in the world. CDS provides temperature data from 1959 to five days
@@ -203,8 +202,6 @@ def get_weather_intl(
     tz : : any valid timezone 'str'
         The timezone associated with the given site. If timezone-naive, function will localise to 'UTC' as
         default.
-    number_of_sites : : any 'int'
-        Number of sites associated with a given weather call. If greater than 1, 'Portfolio' toggle activated.
 
     Returns
     -------
@@ -212,11 +209,6 @@ def get_weather_intl(
         Hourly deg C temperature data for the specified location in ascending order.
 
     """
-    if number_of_sites == 1:  # adding heuristic for whether large/small portfolio
-        portfolio = False
-    else:
-        portfolio = True
-
     if areacode is not None:
         latitude, longitude = get_lat_long(areacode)
 
@@ -233,9 +225,9 @@ def get_weather_intl(
     longitude = round_quarter(longitude)
 
     bounding_box = [
-        latitude - 0.01,
         latitude + 0.01,
         longitude - 0.01,
+        latitude - 0.01,
         longitude + 0.01,
     ]
 
@@ -308,163 +300,87 @@ def get_weather_intl(
                     )
                     print("Getting start year data (remaining months)...")
                     remaining_months = first_months[1:]
-                    if portfolio is True:
-                        for month in remaining_months:
-                            interim_month_filename = f"{td}/{year}-{month}.grib"
-                            call_ecmwf_api(
-                                start_year,
-                                month,
-                                all_days,
-                                interim_month_filename,
-                                bounding_box,
-                            )
-
-                            interim_month_ds = xr.open_dataset(
-                                interim_month_filename, engine="cfgrib"
-                            )
-                            timeseries_interim_month_df = _get_weather_xr(
-                                interim_month_ds, latitude, longitude
-                            )
-                            if month == first_months[1]:
-                                weather = pd.concat(
-                                    [
-                                        timeseries_start_month_df,
-                                        timeseries_interim_month_df,
-                                    ],
-                                    axis=0,
-                                )
-                            else:
-                                weather = pd.concat(
-                                    [weather, timeseries_interim_month_df], axis=0
-                                )
-                            del interim_month_ds
-                            del timeseries_interim_month_df
-                    else:
+                    for month in remaining_months:
+                        interim_month_filename = f"{td}/{year}-{month}.grib"
                         call_ecmwf_api(
                             start_year,
-                            remaining_months,
+                            month,
                             all_days,
-                            start_year_filename,
+                            interim_month_filename,
                             bounding_box,
                         )
 
-                        start_year_ds = xr.open_dataset(
-                            start_year_filename, engine="cfgrib"
+                        interim_month_ds = xr.open_dataset(
+                            interim_month_filename, engine="cfgrib"
                         )
-                        timeseries_start_year_df = _get_weather_xr(
-                            start_year_ds, latitude, longitude
+                        timeseries_interim_month_df = _get_weather_xr(
+                            interim_month_ds, latitude, longitude
                         )
-
-                        weather = pd.concat(
-                            [timeseries_start_month_df, timeseries_start_year_df],
-                            axis=0,
-                        )
-                        del start_month_ds
-                        del timeseries_start_month_df
-                        del start_year_ds
-                        del timeseries_start_year_df
+                        if month == first_months[1]:
+                            weather = pd.concat(
+                                [
+                                    timeseries_start_month_df,
+                                    timeseries_interim_month_df,
+                                ],
+                                axis=0,
+                            )
+                        else:
+                            weather = pd.concat(
+                                [weather, timeseries_interim_month_df], axis=0
+                            )
+                        del interim_month_ds
+                        del timeseries_interim_month_df
                     print("Getting interim years data...")
                 elif year < end_date.year and year > start_date.year:
                     interim_years.append(str(year))
-                    if (
-                        portfolio is True
-                    ):  # CDS loses functionality when downloading multiple years in one go on for loops. Slower overall but less likely to fail.
-                        for month in all_months:
-                            filename = f"{td}/{year}-{month}.grib"
-                            call_ecmwf_api(
-                                year, month, all_days, filename, bounding_box
-                            )
-                            ds = xr.open_dataset(filename, engine="cfgrib")
-                            timeseries_month_df = _get_weather_xr(
-                                ds, latitude, longitude
-                            )
-                            #
-                            del ds
+                    for month in all_months:
+                        filename = f"{td}/{year}-{month}.grib"
+                        call_ecmwf_api(
+                            year, month, all_days, filename, bounding_box
+                        )
+                        ds = xr.open_dataset(filename, engine="cfgrib")
+                        timeseries_month_df = _get_weather_xr(
+                            ds, latitude, longitude
+                        )
+                        del ds
 
-                            if weather is None:
-                                weather = timeseries_month_df
-                                del timeseries_month_df
-                            else:
-                                weather = pd.concat(
-                                    [weather, timeseries_month_df], axis=0
-                                )
-                                del timeseries_month_df
-                    else:
-                        if int(interim_years[-1]) == end_date.year - 1:
-                            filename = f"{td}/{year}.grib"
-                            call_ecmwf_api(
-                                interim_years,
-                                all_months,
-                                all_days,
-                                filename,
-                                bounding_box,
+                        if weather is None:
+                            weather = timeseries_month_df
+                            del timeseries_month_df
+                        else:
+                            weather = pd.concat(
+                                [weather, timeseries_month_df], axis=0
                             )
-                            ds = xr.open_dataset(filename, engine="cfgrib")
-                            timeseries_year_df = _get_weather_xr(
-                                ds, latitude, longitude
-                            )
-
-                            del ds
-
-                            if weather is None:
-                                weather = timeseries_year_df
-                                del timeseries_year_df
-                            else:
-                                weather = pd.concat(
-                                    [weather, timeseries_year_df], axis=0
-                                )
-                                del timeseries_year_df
+                            del timeseries_month_df
                 else:
                     end_year_filename = f"{td}/{end_year}.grib"
                     latest_month_available = str(end_date.month)
                     end_month_filename = (
                         f"{td}/{end_year}_{latest_month_available}.grib"
                     )
-                    if portfolio is True:
-                        for month in latest_months:
-                            interim_month_filename = f"{td}/{year}-{month}.grib"
-                            if latest_month_available != "1":
-                                call_ecmwf_api(
-                                    end_year,
-                                    month,
-                                    all_days,
-                                    interim_month_filename,
-                                    bounding_box,
-                                )
-
-                                end_ds = xr.open_dataset(
-                                    interim_month_filename, engine="cfgrib"
-                                )
-                                timeseries_interim_month_df = _get_weather_xr(
-                                    end_ds, latitude, longitude
-                                )
-                                weather = pd.concat(
-                                    [weather, timeseries_interim_month_df], axis=0
-                                )
-
-                                del end_ds
-                                del timeseries_interim_month_df
-                    else:
+                    for month in latest_months:
+                        interim_month_filename = f"{td}/{year}-{month}.grib"
                         if latest_month_available != "1":
-                            print("Getting end year data (months to current)...")
                             call_ecmwf_api(
                                 end_year,
-                                latest_months,
+                                month,
                                 all_days,
-                                end_year_filename,
+                                interim_month_filename,
                                 bounding_box,
                             )
 
-                            end_ds = xr.open_dataset(end_year_filename, engine="cfgrib")
-                            timeseries_end_year_df = _get_weather_xr(
+                            end_ds = xr.open_dataset(
+                                interim_month_filename, engine="cfgrib"
+                            )
+                            timeseries_interim_month_df = _get_weather_xr(
                                 end_ds, latitude, longitude
                             )
                             weather = pd.concat(
-                                [weather, timeseries_end_year_df], axis=0
+                                [weather, timeseries_interim_month_df], axis=0
                             )
 
                             del end_ds
-                            del timeseries_end_year_df
+                            del timeseries_interim_month_df
                     print("Getting end year data (current month)...")
                     call_ecmwf_api(
                         end_year,
