@@ -14,6 +14,7 @@ import tempfile
 import calendar
 import time
 import eemeter
+import logging
 
 __all__ = (
     "get_weather_intl",
@@ -23,6 +24,7 @@ __all__ = (
 
 # function for api request
 def call_ecmwf_api(year, months, days, filename, area):
+
     times = ["{:02d}:00".format(hour) for hour in range(24)]
 
     c = cdsapi.Client()
@@ -60,6 +62,9 @@ def _get_weather_xr(ds, latitude, longitude):
 
 
 def get_ecmwf_df(year, months, days, filename, area, latitude, longitude):
+    # Disable logging
+    logging.disable(logging.INFO)
+    logging.disable(logging.WARNING)
     call_ecmwf_api(
         year,
         months,
@@ -73,6 +78,8 @@ def get_ecmwf_df(year, months, days, filename, area, latitude, longitude):
     df = _get_weather_xr(
         ds, latitude, longitude
     )
+    # Enable logging
+    logging.disable(logging.NOTSET)
     return df
 
 
@@ -170,12 +177,11 @@ def get_weather_intervals_for_similar_sites(df):
 
 
 def get_weather_intl(
-    start_date,
-    end_date,
-    latitude=None,
-    longitude=None,
-    areacode: str = None,
-    tz="UTC",
+        start_date,
+        end_date,
+        latitude=None,
+        longitude=None,
+        areacode: str = None,
 ):
     """Download hourly 2m temperature data from the European Centre for Medium-range Weather Forecasts (ECMWF)'s via
     its Climate Data Store (CDS) API for anywhere in the world. CDS provides temperature data from 1959 to five days
@@ -204,9 +210,9 @@ def get_weather_intl(
     Parameters
     ----------
     start_date : :any: 'pandas.Datetime.datetime'
-        The start date and time for the requested temperature series.
+        The start date and time for the requested temperature series. Must be timezone-naive.
     end_date : :any: 'pandas.Datetime.datetime'
-        The end date and time for the requested temperature series.
+        The end date and time for the requested temperature series. Must be timezone-naive.
     latitude : :any: 'float' between 0-180, optional
         The actual latitude of the site concerned.
     longitude : :any: 'float' between 0-90, optional
@@ -216,9 +222,6 @@ def get_weather_intl(
         'SW1A 2DX' for Trafalgar Square, London, UK;
         '10117 Berlin' for Brandenburger Tor, Berlin, Germany;
         'NY 10036' for Times Square, New York, USA.
-    tz : : any valid timezone 'str'
-        The timezone associated with the given site. If timezone-naive, function will localise to 'UTC' as
-        default.
 
     Returns
     -------
@@ -252,217 +255,36 @@ def get_weather_intl(
         end_date.replace(tzinfo=None), datetime.now() - relativedelta(days=6)
     )
 
-    all_months = [str(n).rjust(2, "0") for n in range(1, 13)]
-    all_days = [str(n).rjust(2, "0") for n in range(1, 32)]
+    # Get data for all the months that are required. For simplicity, we get data for all days in each month.
+    # This significantly simplifies the code, and since there are generally many full months of data and
+    # only the start and/or end months might be partial months, it has negligible performance impact.
+    # We then trim the dataframe to the correct start and end dates at the end.
+    weather_list = []
 
-    # get all full months for api input
-    first_months = []
-    first_days = []
-    latest_months = []
-    latest_days = []
+    with tempfile.TemporaryDirectory() as td:
+        filename = f"{td}/temp.grib"
+        all_days = [str(n).rjust(2, "0") for n in range(1, 32)]
 
-    weather = None
+        for year in range(start_date.year, end_date.year + 1):
+            if year == start_date.year:
+                start_month = start_date.month
+            else:
+                start_month = 1
 
-    # getting start dates months and days
-    for i in range(int(start_date.month), 13):
-        if i < 10:
-            i = "0" + str(i)
-        first_months.append(str(i))
+            if year == end_date.year:
+                end_month = end_date.month
+            else:
+                end_month = 12
 
-    for i in range(
-        int(start_date.day),
-        int(calendar.monthrange(start_date.year, start_date.month)[1]) + 1,
-    ):
-        if i < 10:
-            i = "0" + str(i)
-        first_days.append(str(i))
+            months = [str(n).rjust(2, "0") for n in range(start_month, end_month + 1)]
 
-    # getting end dates months and days
-    for i in range(1, int(end_date.month)):
-        if i < 10:
-            i = "0" + str(i)
-        latest_months.append(str(i))
+            for month in months:
+                weather_list.append(get_ecmwf_df(year, month, all_days, filename, bounding_box, latitude, longitude))
 
-    for i in range(1, int(end_date.day) + 1):
-        if i < 10:
-            i = "0" + str(i)
-        latest_days.append(str(i))
-
-    start_year = str(start_date.year)
-    start_month = str(start_date.month)
-    end_month = str(end_date.month)
-    end_year = str(end_date.year)
-
-    # start date year is less than end date year
-    interim_years = []
-    if start_date.year < end_date.year:
-        with tempfile.TemporaryDirectory() as td:
-            for year in range(start_date.year, end_date.year + 1):
-                if year == start_date.year:
-                    print("Getting start year data (first month)...")
-                    start_month_filename = f"{td}/{start_month}.grib"
-                    start_year_filename = f"{td}/{start_year}.grib"
-                    timeseries_start_month_df = get_ecmwf_df(
-                        start_year,
-                        first_months[0],
-                        first_days,
-                        start_month_filename,
-                        bounding_box,
-                        latitude,
-                        longitude
-                    )
-
-                    print("Getting start year data (remaining months)...")
-                    remaining_months = first_months[1:]
-                    for month in remaining_months:
-                        interim_month_filename = f"{td}/{year}-{month}.grib"
-                        timeseries_interim_month_df = get_ecmwf_df(
-                            start_year,
-                            month,
-                            all_days,
-                            interim_month_filename,
-                            bounding_box,
-                            latitude,
-                            longitude
-                        )
-                        if month == first_months[1]:
-                            weather = pd.concat(
-                                [
-                                    timeseries_start_month_df,
-                                    timeseries_interim_month_df,
-                                ],
-                                axis=0,
-                            )
-                        else:
-                            weather = pd.concat(
-                                [weather, timeseries_interim_month_df], axis=0
-                            )
-                        del timeseries_interim_month_df
-                    print("Getting interim years data...")
-                elif year < end_date.year and year > start_date.year:
-                    interim_years.append(str(year))
-                    for month in all_months:
-                        filename = f"{td}/{year}-{month}.grib"
-                        timeseries_month_df = get_ecmwf_df(
-                            year, month, all_days, filename, bounding_box, latitude, longitude,
-                        )
-
-                        if weather is None:
-                            weather = timeseries_month_df
-                            del timeseries_month_df
-                        else:
-                            weather = pd.concat(
-                                [weather, timeseries_month_df], axis=0
-                            )
-                            del timeseries_month_df
-                else:
-                    end_year_filename = f"{td}/{end_year}.grib"
-                    latest_month_available = str(end_date.month)
-                    end_month_filename = (
-                        f"{td}/{end_year}_{latest_month_available}.grib"
-                    )
-                    for month in latest_months:
-                        interim_month_filename = f"{td}/{year}-{month}.grib"
-                        if latest_month_available != "1":
-                            timeseries_interim_month_df = get_ecmwf_df(
-                                end_year,
-                                month,
-                                all_days,
-                                interim_month_filename,
-                                bounding_box,
-                                latitude,
-                                longitude,
-                            )
-
-                            weather = pd.concat(
-                                [weather, timeseries_interim_month_df], axis=0
-                            )
-
-                            del timeseries_interim_month_df
-                    print("Getting end year data (current month)...")
-                    timeseries_end_month_df = get_ecmwf_df(
-                        end_year,
-                        latest_month_available,
-                        latest_days,
-                        end_month_filename,
-                        bounding_box,
-                        latitude,
-                        longitude,
-                    )
-
-                    weather = pd.concat([weather, timeseries_end_month_df], axis=0)
-
-                    del timeseries_end_month_df
-
-    # both start and end dates are during same year
-    interim_months = []
-    if start_date.year == end_date.year:
-        with tempfile.TemporaryDirectory() as td:
-            for month in range(start_date.month, end_date.month + 1):
-                if month == start_date.month:
-                    # if the start date and end date are in the same month of the same year
-                    if start_date.month == end_date.month:
-                        first_days = [x for x in latest_days if x in first_days]
-                    start_month_filename = f"{td}/{start_month}.grib"
-                    print("Getting first month data...")
-                    call_ecmwf_api(
-                        start_year,
-                        first_months[0],
-                        first_days,
-                        start_month_filename,
-                        bounding_box,
-                    )
-
-                    start_month_ds = xr.open_dataset(
-                        start_month_filename, engine="cfgrib"
-                    )
-                    timeseries_start_month_df = _get_weather_xr(
-                        start_month_ds, latitude, longitude
-                    )
-
-                    weather = timeseries_start_month_df
-
-                    del start_month_ds
-                    del timeseries_start_month_df
-
-                elif month < end_date.month and month > start_date.month:
-                    interim_months.append(str(month))
-                    if int(interim_months[-1]) == end_date.month - 1:
-                        print("Getting interim months data...")
-                        filename = f"{td}/interim_months.grib"
-                        call_ecmwf_api(
-                            start_year, interim_months, all_days, filename, bounding_box
-                        )
-                        ds = xr.open_dataset(filename, engine="cfgrib")
-                        timeseries_month_df = _get_weather_xr(ds, latitude, longitude)
-
-                        del ds
-
-                        weather = pd.concat([weather, timeseries_month_df], axis=0)
-                        del timeseries_month_df
-
-                else:
-                    end_month_filename = f"{td}/{end_month}.grib"
-                    print("Getting last month data...")
-                    call_ecmwf_api(
-                        start_year,
-                        end_month,
-                        latest_days,
-                        end_month_filename,
-                        bounding_box,
-                    )
-
-                    end_month_ds = xr.open_dataset(end_month_filename, engine="cfgrib")
-                    timeseries_end_month_df = _get_weather_xr(
-                        end_month_ds, latitude, longitude
-                    )
-
-                    weather = pd.concat([weather, timeseries_end_month_df], axis=0)
-
-                    del end_month_ds
-                    del timeseries_end_month_df
-
-    weather = eemeter.format_temperature_data_for_eemeter_hourly(weather, tz)
-    weather = weather.squeeze()
+    weather = pd.concat(weather_list)
+    weather.sort_index(inplace=True)
+    # Trim the dataframe to the correct start and end dates
+    # Note that date slices are inclusive (unlike most slices in Python)
+    weather = weather[start_date:end_date]
 
     return weather
