@@ -14,7 +14,6 @@ import tempfile
 import calendar
 import time
 import eemeter
-import logging
 
 __all__ = (
     "get_weather_intl",
@@ -60,6 +59,23 @@ def _get_weather_xr(ds, latitude, longitude):
     return temp_df
 
 
+def get_ecmwf_df(year, months, days, filename, area, latitude, longitude):
+    call_ecmwf_api(
+        year,
+        months,
+        days,
+        filename,
+        area,
+    )
+    ds = xr.open_dataset(
+        filename, engine="cfgrib"
+    )
+    df = _get_weather_xr(
+        ds, latitude, longitude
+    )
+    return df
+
+
 def get_lat_long(areacode):
     """Derive the latitude/longitude co-ordinates of a given areacode (postcode/zipcode).
 
@@ -81,24 +97,21 @@ def get_lat_long(areacode):
 
     Returns
     -------
-    latitude : :any: 'float' between -180 and +180
+    latitude : :any: 'float' between -180 and 180
         The actual latitude of the site concerned.
-    longitude : :any: 'float' between -90 and +90
+    longitude : :any: 'float' between -90 and 90
         The actual longitude of the site concerned.
     """
 
-    try:
-        # get bounding box for location
-        locator = Nominatim(user_agent="untitled")
-        location = locator.geocode(areacode)
-        location = location.raw
-        latitude = float(location["lat"])
-        longitude = float(location["lon"])
-        return latitude, longitude
-    except Exception as e:
-        raise Exception("Exception raised by Nomination, likely due to invalid"
-                        " areacode. Try with different areacode format or "
-                        "specify lat/long values in get_weather_intl manually.")
+    # get bounding box for location
+    locator = Nominatim(user_agent="untitled")
+    location = locator.geocode(areacode)
+    location = location.raw
+    latitude = float(location["lat"])
+    longitude = float(location["lon"])
+
+    return latitude, longitude
+
 
 def get_weather_intervals_for_similar_sites(df):
     """A function to identify unique co-ordinates across a DataFrame of sites
@@ -124,6 +137,8 @@ def get_weather_intervals_for_similar_sites(df):
          site.
         - longitude: any 'float' corresponding to the latitude of the relevant
          site.
+        Index can be any format, such as unique household identifiers if
+        desired.
 
     Returns
     -------
@@ -185,9 +200,6 @@ def get_weather_intl(
     reproductions/adaptations of this data should comply with the Copernicus terms of use, including attributing the
     Copernicus programme and the European Union as required.
 
-    get_weather_intl takes either areacode or lat/long values as site
-    specifiers. If both areacode and lat/long are specified, lat/long takes precedence.
-
 
     Parameters
     ----------
@@ -195,9 +207,9 @@ def get_weather_intl(
         The start date and time for the requested temperature series.
     end_date : :any: 'pandas.Datetime.datetime'
         The end date and time for the requested temperature series.
-    latitude : :any: 'float' between -180 to +180, optional
+    latitude : :any: 'float' between 0-180, optional
         The actual latitude of the site concerned.
-    longitude : :any: 'float' between -90 to +90, optional
+    longitude : :any: 'float' between 0-90, optional
         The actual longitude of the site concerned.
     areacode : :any:`str`, optional
         The postcode/zipcode relevant to a given site. For example:
@@ -214,17 +226,12 @@ def get_weather_intl(
         Hourly deg C temperature data for the specified location in ascending order.
 
     """
-
-    if areacode is not None and latitude is not None and longitude is not None:
-        logging.info("Both areacode and lat/long values provided. Lat/long take precedence, areacode deleted.")
-        areacode=None
-
-    if areacode is not None and latitude is None and longitude is None:
+    if areacode is not None:
         latitude, longitude = get_lat_long(areacode)
 
-    else:
+    elif areacode is None and latitude is None and longitude is None:
         raise ValueError(
-            "Areacode cannot be None while either one or both of latitude and longitude are also None. Enter either areacode or both latitude and longitude values."
+            "areacode cannot be None while latitude and longitude are also None. Enter either areacode or latitude and longitude values."
         )
     # rounding lat & long to nearest 0.25 decimal degree (corresponding to CDS precision)
     def round_quarter(x: float):
@@ -295,36 +302,28 @@ def get_weather_intl(
                     print("Getting start year data (first month)...")
                     start_month_filename = f"{td}/{start_month}.grib"
                     start_year_filename = f"{td}/{start_year}.grib"
-                    call_ecmwf_api(
+                    timeseries_start_month_df = get_ecmwf_df(
                         start_year,
                         first_months[0],
                         first_days,
                         start_month_filename,
                         bounding_box,
+                        latitude,
+                        longitude
                     )
-                    start_month_ds = xr.open_dataset(
-                        start_month_filename, engine="cfgrib"
-                    )
-                    timeseries_start_month_df = _get_weather_xr(
-                        start_month_ds, latitude, longitude
-                    )
+
                     print("Getting start year data (remaining months)...")
                     remaining_months = first_months[1:]
                     for month in remaining_months:
                         interim_month_filename = f"{td}/{year}-{month}.grib"
-                        call_ecmwf_api(
+                        timeseries_interim_month_df = get_ecmwf_df(
                             start_year,
                             month,
                             all_days,
                             interim_month_filename,
                             bounding_box,
-                        )
-
-                        interim_month_ds = xr.open_dataset(
-                            interim_month_filename, engine="cfgrib"
-                        )
-                        timeseries_interim_month_df = _get_weather_xr(
-                            interim_month_ds, latitude, longitude
+                            latitude,
+                            longitude
                         )
                         if month == first_months[1]:
                             weather = pd.concat(
@@ -338,21 +337,15 @@ def get_weather_intl(
                             weather = pd.concat(
                                 [weather, timeseries_interim_month_df], axis=0
                             )
-                        del interim_month_ds
                         del timeseries_interim_month_df
                     print("Getting interim years data...")
                 elif year < end_date.year and year > start_date.year:
                     interim_years.append(str(year))
                     for month in all_months:
                         filename = f"{td}/{year}-{month}.grib"
-                        call_ecmwf_api(
-                            year, month, all_days, filename, bounding_box
+                        timeseries_month_df = get_ecmwf_df(
+                            year, month, all_days, filename, bounding_box, latitude, longitude,
                         )
-                        ds = xr.open_dataset(filename, engine="cfgrib")
-                        timeseries_month_df = _get_weather_xr(
-                            ds, latitude, longitude
-                        )
-                        del ds
 
                         if weather is None:
                             weather = timeseries_month_df
@@ -371,43 +364,34 @@ def get_weather_intl(
                     for month in latest_months:
                         interim_month_filename = f"{td}/{year}-{month}.grib"
                         if latest_month_available != "1":
-                            call_ecmwf_api(
+                            timeseries_interim_month_df = get_ecmwf_df(
                                 end_year,
                                 month,
                                 all_days,
                                 interim_month_filename,
                                 bounding_box,
+                                latitude,
+                                longitude,
                             )
 
-                            end_ds = xr.open_dataset(
-                                interim_month_filename, engine="cfgrib"
-                            )
-                            timeseries_interim_month_df = _get_weather_xr(
-                                end_ds, latitude, longitude
-                            )
                             weather = pd.concat(
                                 [weather, timeseries_interim_month_df], axis=0
                             )
 
-                            del end_ds
                             del timeseries_interim_month_df
                     print("Getting end year data (current month)...")
-                    call_ecmwf_api(
+                    timeseries_end_month_df = get_ecmwf_df(
                         end_year,
                         latest_month_available,
                         latest_days,
                         end_month_filename,
                         bounding_box,
-                    )
-
-                    end_month_ds = xr.open_dataset(end_month_filename, engine="cfgrib")
-                    timeseries_end_month_df = _get_weather_xr(
-                        end_month_ds, latitude, longitude
+                        latitude,
+                        longitude,
                     )
 
                     weather = pd.concat([weather, timeseries_end_month_df], axis=0)
 
-                    del end_month_ds
                     del timeseries_end_month_df
 
     # both start and end dates are during same year
