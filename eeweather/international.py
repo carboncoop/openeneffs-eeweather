@@ -155,7 +155,13 @@ def get_weather_intervals_for_similar_sites(df):
             "longitude": df_start_sort["longitude"],
         }
     )
-    return df_collated
+
+    # Merge the two dataframes on the index column
+    merged_df = pd.merge(df, df_collated, left_index=True, right_index=True, how='outer', indicator=True)
+    # Identify the rows that are only in df
+    dropped_sites = list(merged_df[merged_df['_merge'] == 'left_only'].index)
+
+    return df_collated, dropped_sites
 
 
 def get_weather_intl(
@@ -221,6 +227,7 @@ def get_weather_intl(
         raise ValueError(
             "areacode cannot be None while latitude and longitude are also None. Enter either areacode or latitude and longitude values."
         )
+
     # rounding lat & long to nearest 0.25 decimal degree (corresponding to CDS precision)
     def round_quarter(x: float):
         quarter = round(x * 4) / 4
