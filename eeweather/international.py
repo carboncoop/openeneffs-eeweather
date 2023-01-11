@@ -1,30 +1,12 @@
-import numpy as np
-import pandas as pd
-from dateutil.relativedelta import relativedelta
-import xarray as xr
-import cdsapi
-import ecmwflibs
-import eccodes
-import cfgrib
-import zarr
-from datetime import datetime
-import pytz
-from geopy.geocoders import Nominatim
-import tempfile
-import calendar
-import time
-import eemeter
-import logging
-
 __all__ = (
     "get_weather_intl",
     "get_lat_long",
     "get_weather_intervals_for_similar_sites",
 )
 
+
 # function for api request
 def call_ecmwf_api(year, months, days, filename, area):
-
     times = ["{:02d}:00".format(hour) for hour in range(24)]
 
     c = cdsapi.Client()
@@ -229,6 +211,9 @@ def get_weather_intl(
         Hourly deg C temperature data for the specified location in ascending order.
 
     """
+    start_date = start_date.tz_localize(None)
+    end_date = end_date.tz_localize(None)
+
     if areacode is not None:
         latitude, longitude = get_lat_long(areacode)
 
@@ -284,7 +269,6 @@ def get_weather_intl(
     weather = pd.concat(weather_list)
     weather.sort_index(inplace=True)
     # Trim the dataframe to the correct start and end dates
-    # Note that date slices are inclusive (unlike most slices in Python)
     weather = weather[start_date:end_date]
 
     return weather
