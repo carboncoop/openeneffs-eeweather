@@ -102,6 +102,11 @@ def get_lat_long(areacode):
     return latitude, longitude
 
 
+def round_quarter(x: float):
+    quarter = round(x * 4) / 4
+    return quarter
+
+
 def get_weather_intervals_for_similar_sites(df):
     """A function to identify unique co-ordinates across a DataFrame of sites
     and weather requirements, and to return a DataFrame with the maximum
@@ -136,6 +141,9 @@ def get_weather_intervals_for_similar_sites(df):
         longitude for each unique site across a geographically distributed
         portfolio of sites.
     """
+
+    df['latitude'] = round_quarter(df['latitude'])
+    df['longitude'] = round_quarter(df['longitude'])
 
     df_start_sort = (
         df.sort_values(by="start_date")
@@ -227,11 +235,6 @@ def get_weather_intl(
         raise ValueError(
             "areacode cannot be None while latitude and longitude are also None. Enter either areacode or latitude and longitude values."
         )
-
-    # rounding lat & long to nearest 0.25 decimal degree (corresponding to CDS precision)
-    def round_quarter(x: float):
-        quarter = round(x * 4) / 4
-        return quarter
 
     latitude = round_quarter(latitude)
     longitude = round_quarter(longitude)
