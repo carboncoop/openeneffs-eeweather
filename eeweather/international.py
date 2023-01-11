@@ -169,7 +169,19 @@ def get_weather_intervals_for_similar_sites(df):
     # Identify the rows that are only in df
     dropped_sites = list(merged_df[merged_df['_merge'] == 'left_only'].index)
 
-    return df_collated, dropped_sites
+    df_shorter_intervals = df.loc[dropped_sites, :]
+
+    def match_index(row):
+        match = df_collated[
+            (df_collated['latitude'] == row['latitude']) & (df_collated['longitude'] == row['longitude'])]
+        if match.empty:
+            return None
+        else:
+            return match.index[0]
+
+    df_shorter_intervals['matching_index'] = df_shorter_intervals.apply(match_index, axis=1)
+
+    return df_longer_intervals, df_shorter_intervals
 
 
 def get_weather_intl(
