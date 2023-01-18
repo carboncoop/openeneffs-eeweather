@@ -16,7 +16,6 @@ import time
 import eemeter
 import logging
 
-
 __all__ = (
     "get_weather_intl",
     "get_lat_long",
@@ -271,10 +270,10 @@ def get_weather_intl(
     longitude = round_quarter(longitude)
 
     bounding_box = [
-        latitude + 0.01,
-        longitude - 0.01,
-        latitude - 0.01,
-        longitude + 0.01,
+        latitude + 0.001,
+        longitude - 0.001,
+        latitude - 0.001,
+        longitude + 0.001,
     ]
 
     end_date = min(
