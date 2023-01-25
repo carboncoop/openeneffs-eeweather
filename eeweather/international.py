@@ -227,9 +227,9 @@ def get_weather_intl(
 
     Parameters
     ----------
-    start_date : :any: 'pandas.Datetime.datetime'
+    start_date : :any: 'datetime.datetime'
         The start date and time for the requested temperature series. Must be timezone-naive.
-    end_date : :any: 'pandas.Datetime.datetime'
+    end_date : :any: 'datetime.datetime'
         The end date and time for the requested temperature series. Must be timezone-naive.
     latitude : :any: 'float' between 0-180, optional
         The actual latitude of the site concerned.
@@ -272,10 +272,6 @@ def get_weather_intl(
         end_date.replace(tzinfo=None), datetime.now() - relativedelta(days=6)
     )
 
-    # Get data for all the months that are required. For simplicity, we get data for all days in each month.
-    # This significantly simplifies the code, and since there are generally many full months of data and
-    # only the start and/or end months might be partial months, it has negligible performance impact.
-    # We then trim the dataframe to the correct start and end dates at the end.
     weather_list = []
 
     with tempfile.TemporaryDirectory() as td:
