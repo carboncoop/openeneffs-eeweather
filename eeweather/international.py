@@ -1,3 +1,5 @@
+import warnings
+
 import numpy as np
 import pandas as pd
 from dateutil.relativedelta import relativedelta
@@ -262,8 +264,11 @@ def get_weather_intl(
         Hourly deg C temperature data for the specified location in ascending order.
 
     """
-    start_date = start_date.tz_localize(None)
-    end_date = end_date.tz_localize(None)
+    start_date = start_date.replace(tzinfo=None)
+    end_date = end_date.replace(tzinfo=None)
+
+    if end_date > (datetime.now() - relativedelta(days=5)):
+        warnings.warn("Data not available for most recent 5 days.")
 
     if areacode is not None:
         latitude, longitude = get_lat_long(areacode)
