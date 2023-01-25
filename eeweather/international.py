@@ -224,6 +224,21 @@ def get_weather_intl(
     reproductions/adaptations of this data should comply with the Copernicus terms of use, including attributing the
     Copernicus programme and the European Union as required.
 
+    TECHNICAL NOTES
+
+    1. Use of the CDS API requires all users to set up a CDS account and agree to the terms of the CDS licence,
+    linked above.
+    2. Users may also be required to set up the CDS API key and install a .cdsapirc file, in their home
+    directory, guidance on which is available at: https://cds.climate.copernicus.eu/api-how-to.
+    3. Users may be required to install the eccodes library, used for the interpretation of GRIB weather files.
+        3a. This package has been designed for Linux systems, on which it can be installed using the following link:
+        https://confluence.ecmwf.int/display/ECC/Releases; alternatively eccodes can be installed on Python 3 using
+        pip3 install eccodes.
+        3b. For Windows users, eccodes and the related Magics package can be installed with conda using
+        conda install -c conda-forge eccodes Magics. Further details available at:
+        https://www.ecmwf.int/en/newsletter/159/news/eccodes-and-magics-available-under-windows
+    4. cfgrib is also required for the
+
 
     Parameters
     ----------
@@ -231,9 +246,9 @@ def get_weather_intl(
         The start date and time for the requested temperature series. Must be timezone-naive.
     end_date : :any: 'datetime.datetime'
         The end date and time for the requested temperature series. Must be timezone-naive.
-    latitude : :any: 'float' between 0-180, optional
+    latitude : :any: 'float' between -90 and 90, optional
         The actual latitude of the site concerned.
-    longitude : :any: 'float' between 0-90, optional
+    longitude : :any: 'float' between -180 and 180, optional
         The actual longitude of the site concerned.
     areacode : :any:`str`, optional
         The postcode/zipcode relevant to a given site. For example:
