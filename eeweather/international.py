@@ -9,6 +9,7 @@ from datetime import datetime
 from geopy.geocoders import Nominatim
 import tempfile
 import logging
+import time
 
 __all__ = (
     "get_weather_intl",
@@ -107,6 +108,7 @@ def get_lat_long(areacode):
     # get bounding box for location
     locator = Nominatim(user_agent="untitled")
     location = locator.geocode(areacode)
+    time.sleep(1)
     location = location.raw
     latitude = float(location["lat"])
     longitude = float(location["lon"])
@@ -239,7 +241,8 @@ def get_weather_intl(
         3b. For Windows users, eccodes and the related Magics package can be installed with conda using
         conda install -c conda-forge eccodes Magics. Further details available at:
         https://www.ecmwf.int/en/newsletter/159/news/eccodes-and-magics-available-under-windows
-    4. cfgrib is also required for the
+    4. The cfgrib package is also required for the functioning of this package. If not already installed, users should
+    install cfgrib via pip install cfgrib==0.8.4.5. Details available at: https://pypi.org/project/cfgrib/0.8.4.5/
 
 
     Parameters
