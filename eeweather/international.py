@@ -244,6 +244,7 @@ def get_weather_intl(
     4. The cfgrib package is also required for the functioning of this package. If not already installed, users should
     install cfgrib via pip install cfgrib==0.8.4.5. Details available at: https://pypi.org/project/cfgrib/0.8.4.5/
 
+    To check the progress of your download, visit: https://cds.climate.copernicus.eu/cdsapp#!/yourrequests
 
     Parameters
     ----------
