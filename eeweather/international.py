@@ -195,7 +195,7 @@ def get_weather_intervals_for_similar_sites(df):
 
     df_shorter_intervals['matching_index'] = df_shorter_intervals.apply(match_index, axis=1)
 
-    return df_longer_intervals, df_shorter_intervals
+    return df_collated, df_shorter_intervals
 
 
 def get_weather_intl(
