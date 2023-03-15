@@ -6,7 +6,6 @@ from dateutil.relativedelta import relativedelta
 import xarray as xr
 import cdsapi
 from datetime import datetime
-from geopy.geocoders import Nominatim
 import tempfile
 import logging
 import time
@@ -77,49 +76,9 @@ def get_ecmwf_df(year, months, days, filename, area, latitude, longitude):
     logging.disable(logging.NOTSET)
     return df
 
-
-def get_lat_long(areacode):
-    """Derive the latitude/longitude co-ordinates of a given areacode (postcode/zipcode).
-
-    This function makes use of the Nominatim package, available at: https://nominatim.org/. Nominatim converts any
-    postcode/zipcode to global latitude/longitude co-ordinates to facilitate weather calls via the CDS API. Nominatim
-    best practice requires that API calls do not exceed an absolute maximum of 1 per second.
-
-    Use of Nominatim is governed by the OSMF Terms of Use, available at:
-    https://wiki.osmfoundation.org/wiki/Terms_of_Use.
-
-
-    Parameters
-    ----------
-    areacode : :any:`str`
-        The postcode/zipcode relevant to a given site. For example:
-            'SW1A 2DX' for Trafalgar Square, London, UK;
-            '10117 Berlin' for Brandenburger Tor, Berlin, Germany;
-            'NY 10036' for Times Square, New York, USA.
-
-    Returns
-    -------
-    latitude : :any: 'float' between -180 and 180
-        The actual latitude of the site concerned.
-    longitude : :any: 'float' between -90 and 90
-        The actual longitude of the site concerned.
-    """
-
-    # get bounding box for location
-    locator = Nominatim(user_agent="untitled")
-    location = locator.geocode(areacode)
-    time.sleep(1)
-    location = location.raw
-    latitude = float(location["lat"])
-    longitude = float(location["lon"])
-
-    return latitude, longitude
-
-
 def round_quarter(x: float):
     quarter = round(x * 4) / 4
     return quarter
-
 
 def get_weather_intervals_for_similar_sites(df):
     """A function to identify unique co-ordinates across a DataFrame of sites
@@ -203,7 +162,6 @@ def get_weather_intl(
         end_date,
         latitude=None,
         longitude=None,
-        areacode: str = None,
 ):
     """Download hourly 2m temperature data from the European Centre for Medium-range Weather Forecasts (ECMWF)'s via
     its Climate Data Store (CDS) API for anywhere in the world. CDS provides temperature data from 1959 to five days
@@ -273,14 +231,6 @@ def get_weather_intl(
 
     if end_date > (datetime.now() - relativedelta(days=5)):
         warnings.warn("Data not available for most recent 5 days.")
-
-    if areacode is not None:
-        latitude, longitude = get_lat_long(areacode)
-
-    elif areacode is None and latitude is None and longitude is None:
-        raise ValueError(
-            "areacode cannot be None while latitude and longitude are also None. Enter either areacode or latitude and longitude values."
-        )
 
     latitude = round_quarter(latitude)
     longitude = round_quarter(longitude)
