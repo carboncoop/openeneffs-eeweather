@@ -12,7 +12,6 @@ import time
 
 __all__ = (
     "get_weather_intl",
-    "get_lat_long",
     "get_weather_intervals_for_similar_sites",
 )
 
